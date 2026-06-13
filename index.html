@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Deep Dive Dave — DCF Screener</title>
+<style>
+  :root {
+    --bg: #0c0e12;
+    --panel: #14171d;
+    --line: #232830;
+    --ink: #e6e8ec;
+    --muted: #7e8794;
+    --accent: #d4a017;     /* brass */
+    --up: #3fb68b;
+    --down: #e06363;
+    --mono: "SFMono-Regular", "JetBrains Mono", Consolas, monospace;
+    --sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--ink);
+    font-family: var(--sans);
+    -webkit-font-smoothing: antialiased;
+    padding: clamp(20px, 5vw, 64px);
+    line-height: 1.4;
+  }
+  .wrap { max-width: 1080px; margin: 0 auto; }
+
+  header { border-bottom: 1px solid var(--line); padding-bottom: 24px; margin-bottom: 8px; }
+  .eyebrow {
+    font-family: var(--mono); font-size: 11px; letter-spacing: 0.18em;
+    text-transform: uppercase; color: var(--accent); margin-bottom: 14px;
+  }
+  h1 { font-size: clamp(28px, 5vw, 44px); font-weight: 650; letter-spacing: -0.02em; }
+  h1 .thin { color: var(--muted); font-weight: 300; }
+  .sub { color: var(--muted); font-size: 14px; margin-top: 10px; max-width: 60ch; }
+  .stamp { font-family: var(--mono); font-size: 11px; color: var(--muted); margin-top: 12px; }
+  .stamp b { color: var(--ink); font-weight: 500; }
+
+  .legend { display: flex; gap: 22px; flex-wrap: wrap; margin: 26px 0 14px; font-family: var(--mono); font-size: 11px; color: var(--muted); }
+  .legend span { display: flex; align-items: center; gap: 7px; }
+  .dot { width: 9px; height: 9px; border-radius: 2px; }
+
+  table { width: 100%; border-collapse: collapse; font-family: var(--mono); font-size: 13px; }
+  thead th {
+    text-align: right; font-weight: 500; font-size: 10.5px; letter-spacing: 0.08em;
+    text-transform: uppercase; color: var(--muted); padding: 10px 14px; border-bottom: 1px solid var(--line);
+    cursor: pointer; user-select: none; white-space: nowrap;
+  }
+  thead th:first-child, tbody td:first-child { text-align: left; }
+  thead th.sorted { color: var(--accent); }
+  thead th:hover { color: var(--ink); }
+  tbody td { text-align: right; padding: 13px 14px; border-bottom: 1px solid var(--panel); }
+  tbody tr:hover { background: var(--panel); }
+  .ticker { font-weight: 600; color: var(--ink); }
+  .name { display: block; font-family: var(--sans); font-size: 11px; color: var(--muted); margin-top: 2px; font-weight: 400; }
+  .up { color: var(--up); }
+  .down { color: var(--down); }
+  .bar-cell { width: 120px; }
+  .bar { height: 5px; background: var(--line); border-radius: 3px; overflow: hidden; }
+  .bar > i { display: block; height: 100%; border-radius: 3px; }
+
+  footer { margin-top: 28px; font-family: var(--mono); font-size: 11px; color: var(--muted); border-top: 1px solid var(--line); padding-top: 16px; }
+  @media (max-width: 720px) {
+    .hide-sm { display: none; }
+    body { padding: 18px; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="eyebrow">Deep Dive Dave · Valuation Desk</div>
+    <h1>DCF Screener <span class="thin">/ watchlist</span></h1>
+    <p class="sub">Intrinsic value vs. market price across ten names. Sorted by implied upside. Placeholder figures — illustrative only.</p>
+    <p class="stamp">Method: FCFF · 8% terminal WACC fade · TTM base &nbsp;|&nbsp; As of <b>13 Jun 2026</b></p>
+  </header>
+
+  <div class="legend">
+    <span><i class="dot" style="background:var(--up)"></i> Undervalued</span>
+    <span><i class="dot" style="background:var(--accent)"></i> Fair (±10%)</span>
+    <span><i class="dot" style="background:var(--down)"></i> Overvalued</span>
+    <span style="color:var(--muted)">Click any column to sort</span>
+  </div>
+
+  <table id="grid">
+    <thead>
+      <tr>
+        <th data-k="ticker">Name</th>
+        <th data-k="price">Price</th>
+        <th data-k="fv">Fair value</th>
+        <th data-k="upside" class="sorted">Upside</th>
+        <th class="hide-sm">Signal</th>
+        <th data-k="wacc" class="hide-sm">WACC</th>
+        <th data-k="g" class="hide-sm">Term. g</th>
+        <th data-k="irr" class="hide-sm">Impl. IRR</th>
+      </tr>
+    </thead>
+    <tbody></tbody>
+  </table>
+
+  <footer>Placeholder data for demonstration. Not investment advice. · Built with Claude</footer>
+</div>
+
+<script>
+  // --- Placeholder DCF dataset (illustrative, not real estimates) ---
+  const data = [
+    { ticker:"GOOGL", name:"Alphabet",        price:181.40, fv:224.00, wacc:8.4, g:2.5, irr:11.8 },
+    { ticker:"MSFT",  name:"Microsoft",       price:447.10, fv:430.00, wacc:8.0, g:2.5, irr:7.6 },
+    { ticker:"NVDA",  name:"NVIDIA",          price:128.30, fv:142.00, wacc:9.2, g:3.0, irr:10.1 },
+    { ticker:"CRM",   name:"Salesforce",      price:262.50, fv:318.00, wacc:8.6, g:2.5, irr:12.4 },
+    { ticker:"UBER",  name:"Uber",            price:71.20,  fv:88.00,  wacc:9.0, g:2.5, irr:13.0 },
+    { ticker:"SHEL",  name:"Shell",           price:64.80,  fv:61.50,  wacc:7.8, g:1.5, irr:6.9 },
+    { ticker:"AD",    name:"Ahold Delhaize",  price:32.10,  fv:35.40,  wacc:7.2, g:1.5, irr:8.8 },
+    { ticker:"WKL",   name:"Wolters Kluwer",  price:162.30, fv:150.00, wacc:7.5, g:2.0, irr:6.4 },
+    { ticker:"ASRNL", name:"ASR Nederland",   price:49.60,  fv:58.00,  wacc:9.5, g:1.5, irr:11.2 },
+    { ticker:"VPK",   name:"Vopak",           price:41.90,  fv:46.80,  wacc:7.9, g:1.5, irr:9.3 },
+  ].map(d => ({ ...d, upside: ((d.fv - d.price) / d.price) * 100 }));
+
+  const fmtP = n => n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const fmtPct = n => (n >= 0 ? "+" : "") + n.toFixed(1) + "%";
+
+  function band(u) {
+    if (u > 10) return { c: "var(--up)", label: "Undervalued" };
+    if (u < -10) return { c: "var(--down)", label: "Overvalued" };
+    return { c: "var(--accent)", label: "Fair" };
+  }
+
+  let sortKey = "upside", asc = false;
+
+  function render() {
+    const rows = [...data].sort((a, b) => {
+      const va = a[sortKey], vb = b[sortKey];
+      const cmp = typeof va === "string" ? va.localeCompare(vb) : va - vb;
+      return asc ? cmp : -cmp;
+    });
+    const maxAbs = Math.max(...data.map(d => Math.abs(d.upside)));
+    const tbody = document.querySelector("#grid tbody");
+    tbody.innerHTML = rows.map(d => {
+      const b = band(d.upside);
+      const w = (Math.abs(d.upside) / maxAbs) * 100;
+      const cls = d.upside >= 0 ? "up" : "down";
+      return `<tr>
+        <td><span class="ticker">${d.ticker}</span><span class="name">${d.name}</span></td>
+        <td>${fmtP(d.price)}</td>
+        <td>${fmtP(d.fv)}</td>
+        <td class="${cls}">${fmtPct(d.upside)}</td>
+        <td class="hide-sm bar-cell"><div class="bar"><i style="width:${w}%;background:${b.c}"></i></div></td>
+        <td class="hide-sm">${d.wacc.toFixed(1)}%</td>
+        <td class="hide-sm">${d.g.toFixed(1)}%</td>
+        <td class="hide-sm">${d.irr.toFixed(1)}%</td>
+      </tr>`;
+    }).join("");
+
+    document.querySelectorAll("thead th").forEach(th => {
+      th.classList.toggle("sorted", th.dataset.k === sortKey);
+    });
+  }
+
+  document.querySelectorAll("thead th[data-k]").forEach(th => {
+    th.addEventListener("click", () => {
+      const k = th.dataset.k;
+      if (k === sortKey) asc = !asc; else { sortKey = k; asc = false; }
+      render();
+    });
+  });
+
+  render();
+</script>
+</body>
+</html>
